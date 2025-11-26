@@ -1,0 +1,114 @@
+#include <Ps3Controller.h>
+#include <ESP32Servo.h>
+
+// Servo objects for base, shoulder, elbow, and gripper
+Servo baseServo;
+Servo shoulderServo;
+Servo elbowServo;
+Servo gripperServo;
+Servo pushServo;
+
+// Servo pin assignments
+const int basePin = 16;
+const int shoulderPin = 17;
+const int elbowPin = 18;
+const int gripperPin = 19;
+const int pushPin = 21;
+
+// Initial positions for the servos
+int basePos = 90;
+int shoulderPos = 90;
+int elbowPos = 90;
+int gripperPos = 0;
+int pushPos = 0;
+
+// Sensitivity for analog stick control
+const int sensitivity = 5;
+
+// Function to handle PS3 controller input
+void notify() {
+  // Left stick controls base and shoulder (lx and ly)
+  if (abs(Ps3.data.analog.stick.lx - 128) > sensitivity) {
+    basePos += map(Ps3.data.analog.stick.lx, 0, 255, -5, 5);
+    basePos = constrain(basePos, 0, 180); // Servo angle constraints
+    baseServo.write(basePos);
+  }
+  
+  if (abs(Ps3.data.analog.stick.ly - 128) > sensitivity) {
+    shoulderPos += map(Ps3.data.analog.stick.ly, 0, 255, 5, -5);
+    shoulderPos = constrain(shoulderPos, 0, 180); // Servo angle constraints
+    shoulderServo.write(shoulderPos);
+  }
+
+  // Right stick controls elbow (rx)
+  if (abs(Ps3.data.analog.stick.rx - 128) > sensitivity) {
+    elbowPos += map(Ps3.data.analog.stick.rx, 0, 255, -5, 5);
+    elbowPos = constrain(elbowPos, 0, 180); // Servo angle constraints
+    elbowServo.write(elbowPos);
+  }
+
+  // R2 button controls the gripper (open/close)
+  if (Ps3.data.button.r2) {
+    gripperPos = 180; // Close the gripper
+    gripperServo.write(gripperPos);
+  } else {
+    gripperPos = 0; // Open the gripper
+    gripperServo.write(gripperPos);
+  }
+
+  // L2 button opens the gripper by 1 degree at a time
+  if (Ps3.data.button.l2) {
+  gripperPos += 1;
+  gripperPos = constrain(gripperPos, 0, 180); // Ensure it doesn't exceed 180 degrees
+  gripperServo.write(gripperPos);
+  delay(50); // Add delay to slow down movement
+}
+
+// L1 button closes the gripper by 1 degree at a time
+if (Ps3.data.button.l1) {
+  gripperPos -= 1;
+  gripperPos = constrain(gripperPos, 0, 180); // Ensure it doesn't go below 0 degrees
+  gripperServo.write(gripperPos);
+  delay(50); // Add delay to slow down movement
+}
+}
+
+void onConnect() {
+  Serial.println("PS3 Controller Connected");
+}
+
+void onDisconnect() {
+  Serial.println("PS3 Controller Disconnected");
+}
+
+void setup() {
+  // Start serial communication
+  Serial.begin(115200);
+  
+  // Attach the servos to their respective pins
+  baseServo.attach(basePin);
+  shoulderServo.attach(shoulderPin);
+  elbowServo.attach(elbowPin);
+  gripperServo.attach(gripperPin);
+  pushServo.attach(pushPin);
+  
+  // Set initial servo positions
+  baseServo.write(basePos);
+  shoulderServo.write(shoulderPos);
+  elbowServo.write(elbowPos);
+  gripperServo.write(gripperPos);
+  pushServo.write(pushPos);
+  
+  // Attach PS3 controller
+  Ps3.attach(notify);
+  Ps3.attachOnConnect(onConnect);
+  Ps3.attachOnDisconnect(onDisconnect);
+  
+  // Initialize PS3 controller connection
+  Ps3.begin();
+  Serial.println("Ready to control robotic arm with PS3 controller.");
+}
+
+void loop() {
+  // Controller input is handled in the notify() function
+}
